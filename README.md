@@ -146,17 +146,7 @@ To regenerate `gen/` after changing an API:
 protoc -I=api --go_out=. --go-grpc_out=. movie.proto auth.proto
 ```
 
-## Limitations
-
-This is a learning project, not production-ready software:
-
-- The auth service accepts any non-empty username and password, as in the book.
-- Tokens do not expire, and the other services do not check them.
-
 ## Kubernetes
 
 The manifests in `deploy/k8s` expect locally built images (`docker build --build-arg SERVICE=movie -t movie .`), Consul installed in the `consul` namespace, and a secret named `movie-secrets` with the keys `mysql-dsn` and `jwt-secret`.
 
-## Credits
-
-Built while studying [Microservices with Go, Second Edition](https://github.com/PacktPublishing/Microservices-with-Go---Second-Edition) by Alexander Shuiskov (Packt). It is based on the book's example code, which is under the MIT License; see [LICENSE](LICENSE).
