@@ -16,22 +16,20 @@ import (
 
 // Gateway defines a movie metadata gRPC gateway.
 type Gateway struct {
-	registry discovery.Registry
-	creds    credentials.TransportCredentials
+	client *grpcutil.Client
 }
 
 // New creates a new gRPC gateway for a movie metadata service.
 func New(registry discovery.Registry, creds credentials.TransportCredentials) *Gateway {
-	return &Gateway{registry, creds}
+	return &Gateway{grpcutil.NewClient("metadata", registry, creds)}
 }
 
 // Get returns movie metadata by a movie id.
 func (g *Gateway) Get(ctx context.Context, id string) (*model.Metadata, error) {
-	conn, err := grpcutil.ServiceConnection(ctx, "metadata", g.registry, g.creds)
+	conn, err := g.client.Connection(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 	client := gen.NewMetadataServiceClient(conn)
 	const maxAttempts = 5
 	backoff := 50 * time.Millisecond

@@ -8,6 +8,9 @@ import (
 	"errors"
 	"math/rand"
 	"os"
+	"slices"
+	"sync"
+	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -16,20 +19,56 @@ import (
 	"movieexample.com/pkg/discovery"
 )
 
-// ServiceConnection selects a random service instance and returns a gRPC connection to it.
-func ServiceConnection(ctx context.Context, serviceName string, registry discovery.Registry, creds credentials.TransportCredentials) (*grpc.ClientConn, error) {
-	addrs, err := registry.ServiceAddresses(ctx, serviceName)
+// closeDelay leaves time for running requests before a connection to a removed instance is closed.
+const closeDelay = 30 * time.Second
+
+// Client keeps one gRPC connection to each instance of a service, and reuses it between requests.
+type Client struct {
+	serviceName string
+	registry    discovery.Registry
+	creds       credentials.TransportCredentials
+
+	mu    sync.Mutex
+	conns map[string]*grpc.ClientConn
+}
+
+// NewClient creates a client for the given service.
+func NewClient(serviceName string, registry discovery.Registry, creds credentials.TransportCredentials) *Client {
+	return &Client{serviceName: serviceName, registry: registry, creds: creds, conns: map[string]*grpc.ClientConn{}}
+}
+
+// Connection returns a shared connection to a random service instance. Callers must not close it.
+func (c *Client) Connection(ctx context.Context) (*grpc.ClientConn, error) {
+	addrs, err := c.registry.ServiceAddresses(ctx, c.serviceName)
 	if err != nil {
 		return nil, err
 	}
 	if len(addrs) == 0 {
 		return nil, discovery.ErrNotFound
 	}
-	return grpc.NewClient(
-		addrs[rand.Intn(len(addrs))],
-		grpc.WithTransportCredentials(creds),
+	addr := addrs[rand.Intn(len(addrs))]
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for a, conn := range c.conns {
+		if !slices.Contains(addrs, a) {
+			delete(c.conns, a)
+			time.AfterFunc(closeDelay, func() { _ = conn.Close() })
+		}
+	}
+	if conn, ok := c.conns[addr]; ok {
+		return conn, nil
+	}
+	conn, err := grpc.NewClient(
+		addr,
+		grpc.WithTransportCredentials(c.creds),
 		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
 	)
+	if err != nil {
+		return nil, err
+	}
+	c.conns[addr] = conn
+	return conn, nil
 }
 
 // ServerCredentials returns TLS credentials, or insecure ones when no certificate is configured.
