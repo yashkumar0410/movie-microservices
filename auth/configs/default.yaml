@@ -1,0 +1,4 @@
+api:
+  port: 8084
+prometheus:
+  metricsPort: 8094

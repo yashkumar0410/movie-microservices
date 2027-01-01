@@ -1,0 +1,115 @@
+name: movie-microservices
+
+x-service: &service
+  restart: unless-stopped
+  depends_on: &deps
+    consul: { condition: service_healthy }
+
+x-env: &env
+  CONSUL_ADDRESS: http://consul:8500
+  JAEGER_URL: http://jaeger:14268/api/traces
+
+services:
+  metadata:
+    <<: *service
+    build: { context: ., args: { SERVICE: metadata } }
+    environment:
+      <<: *env
+      ADVERTISE_HOST: metadata
+      MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set it in .env}@tcp(mysql:3306)/movieexample
+    depends_on:
+      <<: *deps
+      mysql: { condition: service_healthy }
+    ports: ["8081:8081"]
+
+  rating:
+    <<: *service
+    build: { context: ., args: { SERVICE: rating } }
+    environment:
+      <<: *env
+      ADVERTISE_HOST: rating
+      MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set it in .env}@tcp(mysql:3306)/movieexample
+      KAFKA_ADDRESS: kafka:19092
+    depends_on:
+      <<: *deps
+      mysql: { condition: service_healthy }
+      kafka: { condition: service_started }
+    ports: ["8082:8082"]
+
+  movie:
+    <<: *service
+    build: { context: ., args: { SERVICE: movie } }
+    environment:
+      <<: *env
+      ADVERTISE_HOST: movie
+      PROCESSOR_ENABLED: "true"
+    ports: ["8083:8083"]
+
+  auth:
+    <<: *service
+    build: { context: ., args: { SERVICE: auth } }
+    environment:
+      <<: *env
+      ADVERTISE_HOST: auth
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    ports: ["8084:8084"]
+
+  consul:
+    image: hashicorp/consul:1.20
+    command: agent -dev -client=0.0.0.0
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 3s
+      retries: 20
+    ports: ["8500:8500"]
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in .env}
+      MYSQL_DATABASE: movieexample
+    volumes:
+      - ./schema:/docker-entrypoint-initdb.d:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # Uses TCP, because the temporary server that runs the schema only listens on a socket.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      retries: 30
+
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    ports: ["9092:9092"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    ports: ["16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: ["./deploy/monitoring:/etc/prometheus:ro"]
+    ports: ["9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    volumes: ["./deploy/monitoring:/etc/alertmanager:ro"]
+    ports: ["9093:9093"]
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    ports: ["3000:3000"]
+
+volumes:
+  mysql-data:

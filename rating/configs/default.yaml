@@ -1,0 +1,7 @@
+api:
+  port: 8082
+prometheus:
+  metricsPort: 8092
+kafka:
+  groupId: rating
+  topic: ratings

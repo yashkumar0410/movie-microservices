@@ -1,0 +1,11 @@
+groups:
+  - name: Service availability
+    rules:
+      - alert: ServiceDown
+        expr: up{job="services"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          title: "{{ $labels.service }} service is down"
+          description: "Failed to scrape {{ $labels.service }} on {{ $labels.instance }}. The service may be down."

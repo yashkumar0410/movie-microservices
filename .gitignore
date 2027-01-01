@@ -1,0 +1,16 @@
+# Secrets and certificates
+.env
+certs/
+*.key
+*.pem
+
+# Build output and runtime data
+bin/
+*.exe
+uploads/
+*.prof
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,7 @@
+route:
+  receiver: default
+  group_by: [alertname, service]
+  repeat_interval: 1h
+receivers:
+  # Add email_configs, slack_configs or similar here to get notifications.
+  - name: default

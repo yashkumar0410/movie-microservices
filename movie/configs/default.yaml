@@ -1,0 +1,13 @@
+api:
+  port: 8083
+prometheus:
+  metricsPort: 8093
+# Used when CONSUL_ADDRESS is not set.
+serviceDiscovery:
+  static:
+    metadata: ["localhost:8081"]
+    rating: ["localhost:8082"]
+rateLimit:
+  requestsPerSecond: 100
+  burst: 100
+uploadDir: uploads
