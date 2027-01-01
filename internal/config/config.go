@@ -37,6 +37,12 @@ type Config struct {
 		// DSN of the database. Data is kept in memory when it is empty.
 		DSN string `yaml:"dsn"`
 	} `yaml:"mysql"`
+	Redis struct {
+		// Address of the cache. Metadata is cached inside the service when it is empty.
+		Address string `yaml:"address"`
+		// Password is only read from the environment.
+		Password string `yaml:"-"`
+	} `yaml:"redis"`
 	Kafka struct {
 		// Address of the broker. Ingestion is off when it is empty.
 		Address string `yaml:"address"`
@@ -79,6 +85,8 @@ func Load(path string) (*Config, error) {
 		"JAEGER_URL":     &cfg.Jaeger.URL,
 		"PPROF_ADDRESS":  &cfg.Pprof.Address,
 		"MYSQL_DSN":      &cfg.MySQL.DSN,
+		"REDIS_ADDRESS":  &cfg.Redis.Address,
+		"REDIS_PASSWORD": &cfg.Redis.Password,
 		"KAFKA_ADDRESS":  &cfg.Kafka.Address,
 		"TLS_CERT_FILE":  &cfg.TLS.CertFile,
 		"TLS_KEY_FILE":   &cfg.TLS.KeyFile,

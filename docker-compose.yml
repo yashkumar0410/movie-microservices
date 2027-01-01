@@ -16,10 +16,12 @@ services:
     environment:
       <<: *env
       ADVERTISE_HOST: metadata
+      REDIS_ADDRESS: redis:6379
       MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set it in .env}@tcp(mysql:3306)/movieexample
     depends_on:
       <<: *deps
       mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
     ports: ["8081:8081"]
 
   rating:
@@ -76,6 +78,15 @@ services:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    # Redis is only a cache here: limit its memory and do not save data to disk.
+    command: ["redis-server", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
 
   kafka:
     image: apache/kafka:3.9.0

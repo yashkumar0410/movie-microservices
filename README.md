@@ -18,6 +18,7 @@ flowchart LR
     movie -->|gRPC| metadata
     movie -->|gRPC| rating
     kafka[(Kafka)] --> rating
+    metadata -->|cache| redis[(Redis)]
     metadata --> mysql[(MySQL)]
     rating --> mysql
 ```
@@ -26,7 +27,8 @@ flowchart LR
 
 - gRPC APIs defined with Protocol Buffers, including a streaming upload
 - Service discovery with HashiCorp Consul, or fixed addresses for local runs
-- MySQL or in-memory storage, with a short-lived metadata cache
+- MySQL or in-memory storage
+- Redis cache for movie metadata, shared by all instances; if Redis is down, requests go to the database
 - Rating ingestion from Apache Kafka
 - Optional TLS between services
 - Retries with backoff, timeouts, rate limiting and graceful shutdown
@@ -100,6 +102,8 @@ Each service reads a YAML file. These environment variables override it:
 | `CONSUL_ADDRESS` | Consul address | Fixed addresses from the YAML file |
 | `ADVERTISE_HOST` | Host that other services use to reach this one | `localhost` |
 | `MYSQL_DSN` | `user:password@tcp(host:3306)/movieexample` | In-memory storage |
+| `REDIS_ADDRESS` | Redis cache for the metadata service, such as `localhost:6379` | MySQL data is cached inside the service |
+| `REDIS_PASSWORD` | Redis password | No password |
 | `KAFKA_ADDRESS` | Kafka broker | No ingestion |
 | `JAEGER_URL` | Jaeger collector, such as `http://localhost:14268/api/traces` | No tracing |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | Server certificate and key | No TLS |
@@ -115,6 +119,8 @@ Each service reads a YAML file. These environment variables override it:
 go test ./...
 go run ./test/integration   # needs ports 8081-8083 to be free
 ```
+
+The cache test uses a built-in fake Redis. Set `REDIS_TEST_ADDRESS` to run it against a real server, as GitHub Actions does.
 
 ## Project layout
 

@@ -20,6 +20,7 @@ spec:
           env:
             - { name: CONSUL_ADDRESS, value: "http://consul-server.consul.svc.cluster.local:8500" }
             - { name: ADVERTISE_HOST, valueFrom: { fieldRef: { fieldPath: status.podIP } } }
+            - { name: REDIS_ADDRESS, value: "redis:6379" }
             - { name: MYSQL_DSN, valueFrom: { secretKeyRef: { name: movie-secrets, key: mysql-dsn } } }
           readinessProbe:
             tcpSocket: { port: 8081 }

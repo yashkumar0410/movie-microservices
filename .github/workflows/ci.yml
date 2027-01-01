@@ -7,6 +7,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    env:
+      REDIS_TEST_ADDRESS: localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
